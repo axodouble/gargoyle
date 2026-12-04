@@ -70,7 +70,14 @@ export default class Fun extends GargoyleModule {
                             )
                     )
             )
-            .addSubcommand((subcommand)=>subcommand.setName('dice').setDescription('Roll the dice.').addIntegerOption((option)=>option.setName('sides').setDescription('The number of sides on the dice.').setRequired(false).setMinValue(2).setMaxValue(100)))
+            .addSubcommand((subcommand) =>
+                subcommand
+                    .setName('dice')
+                    .setDescription('Roll the dice.')
+                    .addIntegerOption((option) =>
+                        option.setName('sides').setDescription('The number of sides on the dice.').setRequired(false).setMinValue(2).setMaxValue(100)
+                    )
+            )
             .addSubcommand((subcommand) => subcommand.setName('truth-or-dare').setDescription('Truth or dare related commands.'))
             .addSubcommand((subcommand) =>
                 subcommand

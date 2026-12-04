@@ -260,7 +260,10 @@ export default class Hephaestus extends GargoyleModule {
     ): GargoyleEmbedBuilder {
         const caliber = build.gun.cartridge ?? this.formatCalibers(store, build.gun.magazineCalibers);
         const description = `**${build.gun.name}** — \`${build.gun.id}\`${caliber !== '' ? ` — ${caliber}` : ''}${category !== null ? `\nCategory: ${category}` : ''}`;
-        const embed = new GargoyleEmbedBuilder().setColor(0x0a685a).setTitle(`${HephaestusEmoji.self} Hephaestus — ${objective.toUpperCase()} Build`).setDescription(description);
+        const embed = new GargoyleEmbedBuilder()
+            .setColor(0x0a685a)
+            .setTitle(`${HephaestusEmoji.self} Hephaestus — ${objective.toUpperCase()} Build`)
+            .setDescription(description);
 
         for (const slot of ['Magazine', 'Barrel', 'Grip', 'Sight', 'Tactical'] as HephaestusAttachmentType[]) {
             const entry = build.slots.find((s) => s.slot === slot);
@@ -298,7 +301,10 @@ export default class Hephaestus extends GargoyleModule {
             return `${index + 1}. **${gun.name}** \`${gun.id}\` — ${this.formatLeaderboardValue(objective, entry)}`;
         });
         const description = `${category !== null ? `Category: ${category}\n\n` : ''}${lines.join('\n')}`;
-        const embed = new GargoyleEmbedBuilder().setColor(0x0a685a).setTitle(`${HephaestusEmoji.self} Hephaestus — ${objective.toUpperCase()} Leaderboard`).setDescription(description);
+        const embed = new GargoyleEmbedBuilder()
+            .setColor(0x0a685a)
+            .setTitle(`${HephaestusEmoji.self} Hephaestus — ${objective.toUpperCase()} Leaderboard`)
+            .setDescription(description);
         const notes = ['Recoil score weights horizontal recoil ×2.'];
         if (category === null) notes.push('Launcher-type weapons are excluded by default.');
         embed.setFooter({ text: notes.join(' ') });
