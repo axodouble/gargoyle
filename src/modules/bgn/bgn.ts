@@ -570,6 +570,53 @@ export default class Brads extends GargoyleModule {
                     ],
                     flags: [MessageFlags.IsComponentsV2]
                 });
+            } else if (args[1] === 'continue') {
+                // Modal part 2: the remaining 5 questions. Only the user whose application is pending may continue.
+                // Args: [apply, continue, userId]
+                if (args[2] !== interaction.user.id || !this.getPendingApplication(interaction.user.id)) {
+                    await interaction.reply({ content: 'You have no pending application to continue.', flags: MessageFlags.Ephemeral });
+                    return;
+                }
+                await interaction
+                    .showModal(
+                        new GargoyleModalBuilder(this, 'apply2')
+                            .setTitle('Staff Application (Part 2)')
+                            .setComponents(
+                                new ActionRowBuilder<ModalActionRowComponentBuilder>().setComponents(
+                                    new TextInputBuilder()
+                                        .setLabel('What made you think of joining the staff?')
+                                        .setCustomId('reason')
+                                        .setStyle(TextInputStyle.Paragraph)
+                                ),
+                                new ActionRowBuilder<ModalActionRowComponentBuilder>().setComponents(
+                                    new TextInputBuilder()
+                                        .setLabel('What makes you think you would be a good staff member?')
+                                        .setCustomId('good')
+                                        .setStyle(TextInputStyle.Paragraph)
+                                ),
+                                new ActionRowBuilder<ModalActionRowComponentBuilder>().setComponents(
+                                    new TextInputBuilder()
+                                        .setLabel('What qualities do you believe a good staff member should have?')
+                                        .setCustomId('qualities')
+                                        .setStyle(TextInputStyle.Paragraph)
+                                ),
+                                new ActionRowBuilder<ModalActionRowComponentBuilder>().setComponents(
+                                    new TextInputBuilder()
+                                        .setLabel('How would you handle a player who is disrespectful toward you?')
+                                        .setCustomId('disrespect')
+                                        .setStyle(TextInputStyle.Paragraph)
+                                ),
+                                new ActionRowBuilder<ModalActionRowComponentBuilder>().setComponents(
+                                    new TextInputBuilder()
+                                        .setLabel('A player starts insulting you after you punish them. How would you respond?')
+                                        .setCustomId('insult')
+                                        .setStyle(TextInputStyle.Paragraph)
+                                )
+                            )
+                    )
+                    .catch((err) => {
+                        client.logger.error(`Failed to show application modal part 2: ${err.stack}`);
+                    });
             } else {
                 await interaction
                     .showModal(
@@ -577,11 +624,17 @@ export default class Brads extends GargoyleModule {
                             .setTitle('Staff Application')
                             .setComponents(
                                 new ActionRowBuilder<ModalActionRowComponentBuilder>().setComponents(
+                                    new TextInputBuilder().setLabel('Ingame name:').setCustomId('ingame').setStyle(TextInputStyle.Short)
+                                ),
+                                new ActionRowBuilder<ModalActionRowComponentBuilder>().setComponents(
                                     new TextInputBuilder()
-                                        .setLabel('Steam Profile Link')
+                                        .setLabel('Steam link')
                                         .setCustomId('steam')
                                         .setStyle(TextInputStyle.Short)
                                         .setPlaceholder('https://steamcommunity.com/profiles/1234567890')
+                                ),
+                                new ActionRowBuilder<ModalActionRowComponentBuilder>().setComponents(
+                                    new TextInputBuilder().setLabel('Age:').setCustomId('age').setStyle(TextInputStyle.Short)
                                 ),
                                 new ActionRowBuilder<ModalActionRowComponentBuilder>().setComponents(
                                     new TextInputBuilder()
@@ -592,24 +645,9 @@ export default class Brads extends GargoyleModule {
                                 ),
                                 new ActionRowBuilder<ModalActionRowComponentBuilder>().setComponents(
                                     new TextInputBuilder()
-                                        .setLabel('Do you have other staff experience?')
-                                        .setCustomId('other')
+                                        .setLabel('What would you do while you are within staff?')
+                                        .setCustomId('duties')
                                         .setStyle(TextInputStyle.Paragraph)
-                                        .setPlaceholder('If so, please list them here and explain your role in them.')
-                                ),
-                                new ActionRowBuilder<ModalActionRowComponentBuilder>().setComponents(
-                                    new TextInputBuilder()
-                                        .setLabel('Why do you want to be staff?')
-                                        .setCustomId('reason')
-                                        .setStyle(TextInputStyle.Paragraph)
-                                        .setPlaceholder('Please explain why you want to be staff.')
-                                ),
-                                new ActionRowBuilder<ModalActionRowComponentBuilder>().setComponents(
-                                    new TextInputBuilder()
-                                        .setLabel('What makes you stand out?')
-                                        .setCustomId('stand')
-                                        .setStyle(TextInputStyle.Paragraph)
-                                        .setPlaceholder('Please explain what makes you stand out from other applicants.')
                                 )
                             )
                     )
@@ -850,13 +888,54 @@ export default class Brads extends GargoyleModule {
 
     public override async executeModalCommand(client: GargoyleClient, interaction: ModalSubmitInteraction, ...args: string[]): Promise<void> {
         if (args[0] === 'apply') {
+            // Modal part 1: cache the first 5 answers, then show a button to continue to part 2
             await interaction.deferUpdate({});
 
-            const steam = interaction.fields.getTextInputValue('steam');
-            const timezone = interaction.fields.getTextInputValue('timezone');
-            const other = interaction.fields.getTextInputValue('other');
+            this.pendingApplications.set(interaction.user.id, {
+                ingame: interaction.fields.getTextInputValue('ingame'),
+                steam: interaction.fields.getTextInputValue('steam'),
+                age: interaction.fields.getTextInputValue('age'),
+                timezone: interaction.fields.getTextInputValue('timezone'),
+                duties: interaction.fields.getTextInputValue('duties'),
+                startedAt: Date.now()
+            });
+
+            await interaction.editReply({
+                components: [
+                    new ContainerBuilder()
+                        .addTextDisplayComponents(
+                            new TextDisplayBuilder().setContent('Please complete the rest of your application by clicking the button below.')
+                        )
+                        .addActionRowComponents(
+                            new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
+                                new GargoyleButtonBuilder(this, 'apply', 'continue', interaction.user.id)
+                                    .setLabel('Continue Application')
+                                    .setStyle(ButtonStyle.Primary)
+                                    .setEmoji('🚪')
+                            )
+                        )
+                ],
+                flags: [MessageFlags.IsComponentsV2]
+            });
+            return;
+        } else if (args[0] === 'apply2') {
+            await interaction.deferUpdate({});
+
+            const pending = this.getPendingApplication(interaction.user.id);
+            if (!pending) {
+                await interaction.editReply({
+                    content: 'Could not find your pending application. Please start again from the staff applications panel.'
+                });
+                return;
+            }
+            this.pendingApplications.delete(interaction.user.id);
+
+            const { ingame, steam, age, timezone, duties } = pending;
             const reason = interaction.fields.getTextInputValue('reason');
-            const stand = interaction.fields.getTextInputValue('stand');
+            const good = interaction.fields.getTextInputValue('good');
+            const qualities = interaction.fields.getTextInputValue('qualities');
+            const disrespect = interaction.fields.getTextInputValue('disrespect');
+            const insult = interaction.fields.getTextInputValue('insult');
 
             if (!interaction.guild || !interaction.channel || interaction.channel.type !== ChannelType.GuildText) {
                 interaction.editReply({ content: 'This can only be used in a guild channel.' });
@@ -902,16 +981,26 @@ export default class Brads extends GargoyleModule {
                             new TextDisplayBuilder().setContent(
                                 `### Staff Application from <@!${interaction.user.id}>` +
                                     `\n-# ${staffRoles.map((role) => `<@&${role.id}>`).join(' ')}` +
-                                    `\n**Steam Profile :**` +
+                                    `\n**Ingame name :**` +
+                                    `\n> ${ingame}` +
+                                    `\n**Steam link :**` +
                                     `\n> ${steam}` +
-                                    `\n**Timezone :** ` +
+                                    `\n**Age :**` +
+                                    `\n> ${age}` +
+                                    `\n**Timezone :**` +
                                     `\n> ${timezone}` +
-                                    `\n**Other Experience :**` +
-                                    `\n> ${other.replaceAll('\n', '\n> ')}` +
-                                    `\n**Reason for Applying :**` +
+                                    `\n**What would you do while you are within staff? :**` +
+                                    `\n> ${duties.replaceAll('\n', '\n> ')}` +
+                                    `\n**What made you think of joining the staff? :**` +
                                     `\n> ${reason.replaceAll('\n', '\n> ')}` +
-                                    `\n**What makes you stand out? :**` +
-                                    `\n> ${stand.replaceAll('\n', '\n> ')}`
+                                    `\n**What makes you think you would be a good staff member? :**` +
+                                    `\n> ${good.replaceAll('\n', '\n> ')}` +
+                                    `\n**What qualities do you believe a good staff member should have? :**` +
+                                    `\n> ${qualities.replaceAll('\n', '\n> ')}` +
+                                    `\n**How would you handle a player who is disrespectful toward you? :**` +
+                                    `\n> ${disrespect.replaceAll('\n', '\n> ')}` +
+                                    `\n**A player starts insulting you after you punish them. How would you respond? :**` +
+                                    `\n> ${insult.replaceAll('\n', '\n> ')}`
                             )
                         ),
                         new ContainerBuilder().addActionRowComponents(
@@ -1194,6 +1283,25 @@ export default class Brads extends GargoyleModule {
     private linkingCodes: Map<string, { discordId: string | null; steamId: string | null }> = new Map();
 
     private lastStaffApplication = new Map<string, number>();
+
+    private pendingApplications = new Map<
+        string,
+        { ingame: string; steam: string; age: string; timezone: string; duties: string; startedAt: number }
+    >();
+
+    /**
+     * Returns the pending application data for a user, or null if there is none.
+     * Entries older than 24 hours are considered abandoned and removed.
+     */
+    private getPendingApplication(userId: string): { ingame: string; steam: string; age: string; timezone: string; duties: string } | null {
+        const pending = this.pendingApplications.get(userId);
+        if (!pending) return null;
+        if (Date.now() - pending.startedAt > 24 * 60 * 60 * 1000) {
+            this.pendingApplications.delete(userId);
+            return null;
+        }
+        return pending;
+    }
 
     private getApplicationCooldownEnd(userId: string): number | null {
         const lastApplication = this.lastStaffApplication.get(userId);
