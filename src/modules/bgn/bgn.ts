@@ -590,25 +590,29 @@ export default class Brads extends GargoyleModule {
                                 ),
                                 new ActionRowBuilder<ModalActionRowComponentBuilder>().setComponents(
                                     new TextInputBuilder()
-                                        .setLabel('What makes you think you would be a good staff member?')
+                                        .setLabel('What makes you a good staff member?')
+                                        .setPlaceholder('What makes you think you would be a good staff member?')
                                         .setCustomId('good')
                                         .setStyle(TextInputStyle.Paragraph)
                                 ),
                                 new ActionRowBuilder<ModalActionRowComponentBuilder>().setComponents(
                                     new TextInputBuilder()
-                                        .setLabel('What qualities do you believe a good staff member should have?')
+                                        .setLabel('What qualities should a good staff have?')
+                                        .setPlaceholder('What qualities do you believe a good staff member should have?')
                                         .setCustomId('qualities')
                                         .setStyle(TextInputStyle.Paragraph)
                                 ),
                                 new ActionRowBuilder<ModalActionRowComponentBuilder>().setComponents(
                                     new TextInputBuilder()
-                                        .setLabel('How would you handle a player who is disrespectful toward you?')
+                                        .setLabel('How would you handle a disrespectful player?')
+                                        .setPlaceholder('How would you handle a player who is disrespectful toward you?')
                                         .setCustomId('disrespect')
                                         .setStyle(TextInputStyle.Paragraph)
                                 ),
                                 new ActionRowBuilder<ModalActionRowComponentBuilder>().setComponents(
                                     new TextInputBuilder()
-                                        .setLabel('A player starts insulting you after you punish them. How would you respond?')
+                                        .setLabel('How would you respond to insults?')
+                                        .setPlaceholder('A player starts insulting you after you punish them. How would you respond?')
                                         .setCustomId('insult')
                                         .setStyle(TextInputStyle.Paragraph)
                                 )
