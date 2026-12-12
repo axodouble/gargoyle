@@ -42,8 +42,7 @@ export const guildsTable = p.pgTable(
         prefix: p.text().notNull().default(','),
         auto_roles: p.text().array().notNull().default([]),
         invite_tree_roles: p.text().array().notNull().default([]),
-        experience: p.boolean().notNull().default(true),
-        cooldown_ms: p.bigint({ mode: 'number' }).notNull().default(259200000)
+        experience: p.boolean().notNull().default(true)
     },
     (t) => [p.index('guild_idx').on(t.guild_id)]
 );
@@ -70,7 +69,8 @@ export const factionsTable = p.pgTable(
         accept_role_ids: p.jsonb('accept_role_ids').$type<string[]>().notNull().default([]),
         deny_role_id: p.text(),
         enabled: p.boolean().notNull().default(true),
-        questions: p.jsonb('questions').$type<FactionQuestion[]>().notNull().default([])
+        questions: p.jsonb('questions').$type<FactionQuestion[]>().notNull().default([]),
+        cooldown_ms: p.bigint({ mode: 'number' }).notNull().default(259200000)
     },
     (t) => [p.index('faction_guild_idx').on(t.guild_id), p.unique('faction_guild_name_idx').on(t.guild_id, t.name)]
 );
@@ -131,10 +131,14 @@ export const applicationCooldownsTable = p.pgTable(
     {
         guild_id: p.text().notNull(),
         user_id: p.text().notNull(),
+        faction_id: p
+            .integer()
+            .notNull()
+            .references(() => factionsTable.id),
         until: p.timestamp().notNull(),
         duration_ms: p.bigint({ mode: 'number' }).notNull().default(0)
     },
-    (t) => [p.primaryKey({ columns: [t.guild_id, t.user_id], name: 'application_cooldowns_pkey' })]
+    (t) => [p.primaryKey({ columns: [t.guild_id, t.user_id, t.faction_id], name: 'application_cooldowns_pkey' })]
 );
 
 export const roleInviteTreePanelTable = p.pgTable(

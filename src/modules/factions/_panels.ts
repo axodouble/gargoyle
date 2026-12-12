@@ -15,7 +15,7 @@ import GargoyleButtonBuilder from '@src/system/backend/builders/gargoyleButtonBu
 import { GargoyleStringSelectMenuBuilder } from '@src/system/backend/builders/gargoyleSelectMenuBuilders.js';
 import { ApplicationRow, BlacklistRow, FactionPanelRow, FactionRow } from './_db.js';
 import { ApplicationAnswer, PanelEmbed } from '@src/system/backend/database/schema.js';
-import { MAX_QUESTIONS } from './_types.js';
+import { formatDuration, MAX_QUESTIONS } from './_types.js';
 
 export function buildPanelEmbed(embed: PanelEmbed | null | undefined): EmbedBuilder | null {
     if (!embed) {
@@ -190,7 +190,7 @@ export function leaderPanel(module: GargoyleModule, factions: FactionRow[]): Mes
                     new TextDisplayBuilder().setContent(
                         `**${faction.name}** — ${faction.enabled ? '✅ Open' : '⛔ Closed'}\n> ${faction.questions.length} question${
                             faction.questions.length === 1 ? '' : 's'
-                        } configured`
+                        } configured\n> Cooldown: ${formatDuration(faction.cooldown_ms)}`
                     )
                 )
                 .setButtonAccessory(

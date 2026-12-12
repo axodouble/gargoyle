@@ -16,3 +16,10 @@ export function parseDuration(input: string): number | null {
     const value = parseInt(match[1], 10);
     return match[2] === 'h' ? value * 60 * 60 * 1000 : value * 24 * 60 * 60 * 1000;
 }
+
+export function formatDuration(ms: number): string {
+    if (ms === 0) return 'disabled';
+    const day = 24 * 60 * 60 * 1000;
+    if (ms % day === 0) return `${ms / day}d`;
+    return `${ms / (60 * 60 * 1000)}h`;
+}

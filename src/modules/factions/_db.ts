@@ -44,6 +44,7 @@ export async function createFaction(
         application_channel_id: string;
         accept_role_ids: string[];
         deny_role_id: string | null;
+        cooldown_ms: number;
     }
 ): Promise<FactionRow> {
     const rows = await requireDb(client)
@@ -60,7 +61,15 @@ export async function updateFaction(
     data: Partial<
         Pick<
             FactionRow,
-            'name' | 'description' | 'leader_role_id' | 'application_channel_id' | 'accept_role_ids' | 'deny_role_id' | 'enabled' | 'questions'
+            | 'name'
+            | 'description'
+            | 'leader_role_id'
+            | 'application_channel_id'
+            | 'accept_role_ids'
+            | 'deny_role_id'
+            | 'enabled'
+            | 'questions'
+            | 'cooldown_ms'
         >
     >
 ): Promise<void> {
@@ -201,11 +210,17 @@ export async function deleteFactionPanel(client: GargoyleClient, panelId: number
     await requireDb(client).delete(schema.factionPanelsTable).where(eq(schema.factionPanelsTable.id, panelId)).execute();
 }
 
-export async function getCooldownEnd(client: GargoyleClient, guildId: string, userId: string): Promise<Date | null> {
+export async function getCooldownEnd(client: GargoyleClient, guildId: string, userId: string, factionId: number): Promise<Date | null> {
     const rows = await requireDb(client)
         .select()
         .from(schema.applicationCooldownsTable)
-        .where(and(eq(schema.applicationCooldownsTable.guild_id, guildId), eq(schema.applicationCooldownsTable.user_id, userId)))
+        .where(
+            and(
+                eq(schema.applicationCooldownsTable.guild_id, guildId),
+                eq(schema.applicationCooldownsTable.user_id, userId),
+                eq(schema.applicationCooldownsTable.faction_id, factionId)
+            )
+        )
         .execute();
     const row = rows[0];
     if (!row) {
@@ -215,30 +230,24 @@ export async function getCooldownEnd(client: GargoyleClient, guildId: string, us
     return until.getTime() > Date.now() ? until : null;
 }
 
-export async function setCooldown(client: GargoyleClient, guildId: string, userId: string, until: Date, durationMs: number): Promise<void> {
+export async function setCooldown(
+    client: GargoyleClient,
+    guildId: string,
+    userId: string,
+    factionId: number,
+    until: Date,
+    durationMs: number
+): Promise<void> {
     await requireDb(client)
         .insert(schema.applicationCooldownsTable)
-        .values({ guild_id: guildId, user_id: userId, until, duration_ms: durationMs })
+        .values({ guild_id: guildId, user_id: userId, faction_id: factionId, until, duration_ms: durationMs })
         .onConflictDoUpdate({
-            target: [schema.applicationCooldownsTable.guild_id, schema.applicationCooldownsTable.user_id],
+            target: [
+                schema.applicationCooldownsTable.guild_id,
+                schema.applicationCooldownsTable.user_id,
+                schema.applicationCooldownsTable.faction_id
+            ],
             set: { until, duration_ms: durationMs }
         })
         .execute();
-}
-
-export async function getCooldownDuration(client: GargoyleClient, guildId: string): Promise<number> {
-    const db = client.db;
-    if (!db) {
-        throw new Error('Database not connected');
-    }
-    const guild = await db.getGuild(guildId, { exists: true });
-    return guild.cooldown_ms;
-}
-
-export async function setCooldownDuration(client: GargoyleClient, guildId: string, ms: number): Promise<void> {
-    const db = client.db;
-    if (!db) {
-        throw new Error('Database not connected');
-    }
-    await db.setGuild(guildId, { cooldown_ms: ms });
 }

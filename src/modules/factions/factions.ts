@@ -19,7 +19,7 @@ import {
     PermissionFlagsBits
 } from 'discord.js';
 import { GargoyleRoleSelectMenuBuilder, GargoyleStringSelectMenuBuilder } from '@src/system/backend/builders/gargoyleSelectMenuBuilders.js';
-import { FACTION_GUILD_IDS, parseDuration } from './_types.js';
+import { DEFAULT_COOLDOWN_MS, FACTION_GUILD_IDS, formatDuration, parseDuration } from './_types.js';
 import {
     createFaction,
     createFactionPanel,
@@ -31,7 +31,6 @@ import {
     listFactionPanels,
     listFactions,
     removeBlacklists,
-    setCooldownDuration,
     updateFaction,
     type FactionRow
 } from './_db.js';
@@ -76,6 +75,9 @@ export default class Factions extends GargoyleModule {
                     )
                     .addStringOption((option) => option.setName('description').setDescription('Shown on the apply button').setRequired(false))
                     .addRoleOption((option) => option.setName('deny-role').setDescription('Role given on denial').setRequired(false))
+                    .addStringOption((option) =>
+                        option.setName('cooldown').setDescription('Cooldown after applying (e.g. 12h, 3d, 0 to disable)').setRequired(false)
+                    )
             )
             .addSubcommand((subcommand) =>
                 subcommand
@@ -96,6 +98,9 @@ export default class Factions extends GargoyleModule {
                             .setRequired(false)
                     )
                     .addRoleOption((option) => option.setName('deny-role').setDescription('Role given on denial').setRequired(false))
+                    .addStringOption((option) =>
+                        option.setName('cooldown').setDescription('Cooldown after applying (e.g. 12h, 3d, 0 to disable)').setRequired(false)
+                    )
             )
             .addSubcommand((subcommand) =>
                 subcommand
@@ -139,17 +144,6 @@ export default class Factions extends GargoyleModule {
                             .addStringOption((option) =>
                                 option.setName('faction').setDescription('Faction name, or omit to remove from all factions')
                             )
-                    )
-            )
-            .addSubcommandGroup((group) =>
-                group
-                    .setName('cooldown')
-                    .setDescription('Application cooldown management')
-                    .addSubcommand((subcommand) =>
-                        subcommand
-                            .setName('set')
-                            .setDescription('Set the application cooldown duration')
-                            .addStringOption((option) => option.setName('duration').setDescription('e.g. 12h, 3d, or 0 to disable').setRequired(true))
                     )
             )
     ] as GargoyleSlashCommandBuilder[];
@@ -215,24 +209,6 @@ export default class Factions extends GargoyleModule {
             return;
         }
 
-        if (interaction.options.getSubcommandGroup() === 'cooldown') {
-            const durationInput = interaction.options.getString('duration', true);
-            const ms = parseDuration(durationInput);
-            if (ms === null) {
-                await interaction.reply({
-                    content: 'Invalid duration. Use a number followed by h or d (e.g. 12h, 3d), or 0 to disable.',
-                    flags: [MessageFlags.Ephemeral]
-                });
-                return;
-            }
-            await setCooldownDuration(client, guildId, ms);
-            await interaction.reply({
-                content: ms === 0 ? 'Application cooldown disabled.' : `Application cooldown set to ${durationInput}.`,
-                flags: [MessageFlags.Ephemeral]
-            });
-            return;
-        }
-
         const subcommand = interaction.options.getSubcommand();
 
         if (subcommand === 'setup') {
@@ -248,6 +224,21 @@ export default class Factions extends GargoyleModule {
                 return;
             }
             const leaderRole = interaction.options.getRole('leader-role', true);
+
+            const cooldownInput = interaction.options.getString('cooldown');
+            let cooldownMs = DEFAULT_COOLDOWN_MS;
+            if (cooldownInput !== null) {
+                const parsed = parseDuration(cooldownInput);
+                if (parsed === null) {
+                    await interaction.reply({
+                        content: 'Invalid duration. Use a number followed by h or d (e.g. 12h, 3d), or 0 to disable.',
+                        flags: [MessageFlags.Ephemeral]
+                    });
+                    return;
+                }
+                cooldownMs = parsed;
+            }
+
             await createFaction(client, {
                 guild_id: guildId,
                 name,
@@ -255,10 +246,11 @@ export default class Factions extends GargoyleModule {
                 leader_role_id: leaderRole.id,
                 application_channel_id: channel.id,
                 accept_role_ids: [],
-                deny_role_id: interaction.options.getRole('deny-role')?.id ?? null
+                deny_role_id: interaction.options.getRole('deny-role')?.id ?? null,
+                cooldown_ms: cooldownMs
             });
             await interaction.reply({
-                content: `Faction **${name}** created. Add application questions with /faction questions ${name}.`,
+                content: `Faction **${name}** created (cooldown: ${formatDuration(cooldownMs)}). Add application questions with /faction questions ${name}.`,
                 flags: [MessageFlags.Ephemeral]
             });
             return;
@@ -324,6 +316,20 @@ export default class Factions extends GargoyleModule {
             if (denyRole) {
                 updates.deny_role_id = denyRole.id;
                 changed.push(`deny role → <@&${denyRole.id}>`);
+            }
+
+            const cooldownInput = interaction.options.getString('cooldown');
+            if (cooldownInput !== null) {
+                const parsed = parseDuration(cooldownInput);
+                if (parsed === null) {
+                    await interaction.reply({
+                        content: 'Invalid duration. Use a number followed by h or d (e.g. 12h, 3d), or 0 to disable.',
+                        flags: [MessageFlags.Ephemeral]
+                    });
+                    return;
+                }
+                updates.cooldown_ms = parsed;
+                changed.push(`cooldown → ${formatDuration(parsed)}`);
             }
 
             if (changed.length === 0) {

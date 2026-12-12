@@ -26,7 +26,6 @@ import {
     FactionRow,
     getActiveBlacklist,
     getApplication,
-    getCooldownDuration,
     getCooldownEnd,
     getFaction,
     getPendingApplication,
@@ -44,9 +43,9 @@ export async function validateApplication(client: GargoyleClient, member: GuildM
         return `You are blacklisted from applying to **${faction.name}**${expiry}.`;
     }
 
-    const cooldownEnd = await getCooldownEnd(client, member.guild.id, member.id);
+    const cooldownEnd = await getCooldownEnd(client, member.guild.id, member.id, faction.id);
     if (cooldownEnd) {
-        return `You are on a cooldown from applying. You can apply again <t:${Math.floor(cooldownEnd.getTime() / 1000)}:R>.`;
+        return `You are on a cooldown from applying to **${faction.name}**. You can apply again <t:${Math.floor(cooldownEnd.getTime() / 1000)}:R>.`;
     }
 
     const pending = await getPendingApplication(client, member.guild.id, member.id, faction.id);
@@ -253,9 +252,8 @@ export async function handleApplyModal(
     const panelMessage = await thread.send(applicationThreadMessage(module, faction, application.id, member.id, answers));
     await updateApplication(client, application.id, { message_id: panelMessage.id });
 
-    const duration = await getCooldownDuration(client, interaction.guildId!);
-    if (duration > 0) {
-        await setCooldown(client, interaction.guildId!, member.id, new Date(Date.now() + duration), duration);
+    if (faction.cooldown_ms > 0) {
+        await setCooldown(client, interaction.guildId!, member.id, faction.id, new Date(Date.now() + faction.cooldown_ms), faction.cooldown_ms);
     }
 
     await interaction.editReply({ content: `✅ Application submitted! Faction leaders have been notified — you can follow it in <#${thread.id}>.` });
@@ -348,9 +346,15 @@ export async function handleDecisionModal(
     });
 
     if (decision === 'deny') {
-        const duration = await getCooldownDuration(client, interaction.guildId!);
-        if (duration > 0) {
-            await setCooldown(client, interaction.guildId!, application.user_id, new Date(Date.now() + duration), duration);
+        if (faction.cooldown_ms > 0) {
+            await setCooldown(
+                client,
+                interaction.guildId!,
+                application.user_id,
+                faction.id,
+                new Date(Date.now() + faction.cooldown_ms),
+                faction.cooldown_ms
+            );
         }
     }
 
