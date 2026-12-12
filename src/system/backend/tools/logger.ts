@@ -160,7 +160,8 @@ process.on('uncaughtException', (error) => {
 });
 
 process.on('unhandledRejection', (reason) => {
-    return error(`Unhandled Rejection: ${reason}`);
+    const stack = reason instanceof Error ? (reason.stack ?? '') : '';
+    return error(`Unhandled Rejection: ${reason}`, stack);
 });
 
 process.on('warning', (warn) => {
