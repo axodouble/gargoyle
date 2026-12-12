@@ -222,7 +222,7 @@ All TypeScript changes are one compile unit: removing the guild-wide functions b
   SELECT count(*) = 2 AS active_cooldown_copied_to_both_factions
   FROM "application_cooldowns" ac JOIN "factions" f ON f."id" = ac."faction_id"
   WHERE ac."user_id" = 'u1' AND ac."until" > now();
-  SELECT count(*) = 1 AS expired_row_copied FROM "application_cooldowns" WHERE "user_id" = 'u2' AND "until" < now();
+  SELECT count(*) = 2 AS expired_row_copied FROM "application_cooldowns" WHERE "user_id" = 'u2' AND "until" < now(); -- duplicated per faction, same as active rows (spec: expired rows are copied as-is)
   SELECT count(*) = 1 AS new_primary_key FROM pg_constraint
   WHERE conname = 'application_cooldowns_pkey' AND contype = 'p';
   SELECT count(*) = 0 AS guild_column_dropped FROM information_schema.columns

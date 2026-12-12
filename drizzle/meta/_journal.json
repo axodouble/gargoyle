@@ -134,6 +134,13 @@
       "when": 1791947578017,
       "tag": "0018_colossal_silver_fox",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797054060650,
+      "tag": "0019_lean_viper",
+      "breakpoints": true
     }
   ]
 }
